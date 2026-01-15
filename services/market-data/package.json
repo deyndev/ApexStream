@@ -1,0 +1,16 @@
+{
+  "name": "market-data",
+  "version": "1.0.0",
+  "description": "Market data aggregator for ApexStream",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "kafkajs": "^2.2.4",
+    "pg": "^8.11.3",
+    "socket.io": "^4.6.1"
+  }
+}

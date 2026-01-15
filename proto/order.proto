@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+package apex;
+
+option go_package = "github.com/apexstream/proto";
+
+// Order represents a trading order
+message Order {
+  string id = 1;
+  string user_id = 2;
+  string symbol = 3;      // e.g., "BTC-USD"
+  double price = 4;
+  double quantity = 5;
+  Side side = 6;
+  int64 timestamp = 7;    // Unix timestamp in milliseconds
+}
+
+enum Side {
+  BUY = 0;
+  SELL = 1;
+}
+
+// Trade represents an executed trade between two orders
+message Trade {
+  string id = 1;
+  string buy_order_id = 2;
+  string sell_order_id = 3;
+  string symbol = 4;
+  double price = 5;
+  double quantity = 6;
+  int64 timestamp = 7;    // Unix timestamp in milliseconds
+}
+
+// Candle represents OHLC data for charting
+message Candle {
+  string symbol = 1;
+  double open = 2;
+  double high = 3;
+  double low = 4;
+  double close = 5;
+  double volume = 6;
+  int64 timestamp = 7;    // Start of candle period
+}

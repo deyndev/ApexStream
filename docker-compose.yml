@@ -1,0 +1,105 @@
+services:
+  # 1. The Log (Redpanda - Kafka Compatible)
+  redpanda:
+    image: redpandadata/redpanda:v24.1.1
+    command:
+      - redpanda start
+      - --smp 1
+      - --memory 1G
+      - --reserve-memory 0M
+      - --overprovisioned
+      - --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr internal://redpanda:9092,external://localhost:19092
+    ports:
+      - 19092:19092
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # 2. The Database (TimescaleDB - Postgres for Time Series)
+  timescaledb:
+    image: timescale/timescaledb:latest-pg14
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: apex_stream
+    ports:
+      - 5432:5432
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./scripts/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d apex_stream"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # 3. Redis (For Deduplication/Caching recent prices)
+  redis:
+    image: redis:alpine
+    ports:
+      - 6380:6379
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # 4. UI Dashboard (React/Vite)
+  dashboard:
+    build: ./frontend
+    ports:
+      - 3000:3000
+    depends_on:
+      market-data:
+        condition: service_started
+    environment:
+      VITE_WS_URL: http://localhost:8081
+
+  # 5. Ingestion Gateway (Go)
+  api-gateway:
+    build: ./services/gateway
+    ports:
+      - 8080:8080
+    environment:
+      KAFKA_BROKER: redpanda:9092
+      PORT: 8080
+    depends_on:
+      redpanda:
+        condition: service_healthy
+
+  # 6. Matching Engine (Rust)
+  matching-engine:
+    build: ./services/engine
+    environment:
+      KAFKA_BROKER: redpanda:9092
+    depends_on:
+      redpanda:
+        condition: service_healthy
+
+  # 7. Market Data Aggregator (Node.js)
+  market-data:
+    build: ./services/market-data
+    ports:
+      - 8081:8081
+    environment:
+      KAFKA_BROKER: redpanda:9092
+      DB_HOST: timescaledb
+      DB_PORT: 5432
+      DB_USER: admin
+      DB_PASSWORD: password
+      DB_NAME: apex_stream
+      WS_PORT: 8081
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+
+volumes:
+  redpanda-data:
+  db-data:
